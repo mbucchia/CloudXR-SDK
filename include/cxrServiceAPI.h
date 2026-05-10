@@ -36,7 +36,7 @@ extern "C" {
 
 #define NV_CXR_API_VERSION_MAJOR 1
 #define NV_CXR_API_VERSION_MINOR 0
-#define NV_CXR_API_VERSION_PATCH 6
+#define NV_CXR_API_VERSION_PATCH 7
 
 
 /*!
@@ -48,7 +48,7 @@ extern "C" {
  */
 
 /*!
- * Returns the verison of the API, useful for langagues that dynamically loads
+ * Returns the version of the API, useful for langagues that dynamically loads
  * the library to know that the thing they loaded is compatible. This is the
  * version that gates which functions are available to be called at all.
  */
@@ -70,10 +70,14 @@ nv_cxr_get_runtime_version(uint32_t *major, uint32_t *minor, uint32_t *patch);
  */
 typedef enum nv_cxr_result
 {
+	//! Operation succeeded.
 	NV_CXR_SUCCESS = 0,
+
+	//! Refer to logs for more information.
 	NV_CXR_INTERNAL_SERVICE_ERROR = -1,
+
+	//! Refer to logs for more information.
 	NV_CXR_STARTUP_FAILED = -2,
-	NV_CXR_PORT_UNAVAILABLE = -12,
 
 	//! A pointer to an object, such as the service was null.
 	NV_CXR_NULL_OBJECT = -3,
@@ -101,6 +105,12 @@ typedef enum nv_cxr_result
 
 	//! The property is read only, since the 1.0.5 version.
 	NV_CXR_ERROR_PROPERTY_READ_ONLY = -11,
+
+	//! The server could not open the port, since the 1.0.6 version.
+	NV_CXR_PORT_UNAVAILABLE = -12,
+
+	//! The property is write only, since the 1.0.7 version.
+	NV_CXR_ERROR_PROPERTY_WRITE_ONLY = -13,
 } nv_cxr_result_t;
 
 /*!
@@ -125,18 +135,22 @@ typedef enum nv_cxr_event_type
 } nv_cxr_event_type_t;
 
 /*!
- * Event and its timestamp.
+ * Event, padded to 4096 bytes. Review the header file for details.
  */
 typedef struct nv_cxr_event
 {
+	/// @cond INTERNAL_PADDING
 	union {
 		struct
 		{
+			/// @endcond
 			//! The event type.
 			nv_cxr_event_type_t type;
+			/// @cond INTERNAL_PADDING
 		};
 		uint8_t _padding[4096];
 	};
+	/// @endcond
 } nv_cxr_event_t;
 
 /*!
@@ -306,6 +320,27 @@ nv_cxr_service_destroy(struct nv_cxr_service *service);
 CXRAPI_ATTR nv_cxr_result_t CXRAPI_CALL
 nv_cxr_service_poll_event(struct nv_cxr_service *service, nv_cxr_event_t *event);
 
+/*!
+ * Update the client authentication token while the service is running.
+ * Changes will immediately affect new client connections, existing connections
+ * are not affected. Once this function has been used once it will override the
+ * deprecated property version of this functionality.
+ *
+ * Pass an empty token (token_length = 0 or token = nullptr) to disable token verification.
+ *
+ * Thread-safe, can be called from multiple threads.
+ *
+ * Since the 1.0.7 version.
+ *
+ * @param service The service object.
+ * @param token Pointer to the new token string, or nullptr to disable verification.
+ * @param token_length Length of the token string in bytes.
+ * @return NV_CXR_SUCCESS on success, NV_CXR_SERVICE_NOT_STARTED if the service
+ *         is not running, or other error code on failure.
+ */
+CXRAPI_ATTR nv_cxr_result_t CXRAPI_CALL
+nv_cxr_update_client_token(struct nv_cxr_service *service, const char *token, size_t token_length);
+
 /*
  * Function pointer types for the CXR API.
  */
@@ -324,6 +359,7 @@ typedef nv_cxr_result_t(CXRAPI_PTR *PFN_nv_cxr_service_stop)(struct nv_cxr_servi
 typedef nv_cxr_result_t(CXRAPI_PTR *PFN_nv_cxr_service_join)(struct nv_cxr_service *);
 typedef void(CXRAPI_PTR *PFN_nv_cxr_service_destroy)(struct nv_cxr_service *);
 typedef nv_cxr_result_t(CXRAPI_PTR *PFN_nv_cxr_service_poll_event)(struct nv_cxr_service *, nv_cxr_event_t *);
+typedef nv_cxr_result_t(CXRAPI_PTR *PFN_nv_cxr_update_client_token)(struct nv_cxr_service *, const char *, size_t);
 // clang-format on
 
 #ifdef __cplusplus
